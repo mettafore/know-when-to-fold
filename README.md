@@ -1,0 +1,61 @@
+# know-when-to-fold
+
+Confidence calibration and abstention audit for protein–ligand co-folding models (AlphaFold 3, Boltz-1, Boltz-2, Chai-1, Protenix) on the *Runs N' Poses* benchmark.
+
+- **Essay:** [Know When to Fold: When Can You Trust a Co-Folded Pose?](https://mettafore.github.io/posts/know-when-to-fold/)
+- **Technical Appendix:** [docs/methods.md](docs/methods.md)
+
+## Key Findings
+
+- **Fixed-cutoff collapse:** At `ipTM ≥ 0.8`, AlphaFold 3 drops from **88.4%** crystal-match accuracy on familiar complexes (`SuCOS-pocket 80–100`) to **37.8%** on novel ones (`0–40`). Protenix drops from **87.2%** to **15.2%** while still keeping 89% of novel predictions above `0.8`.
+- **Same score, different meaning:** Across all four headline models, `ipTM` retains ranking signal (`ROC-AUC 0.63–0.84` on novel targets), yet inside identical `0.1`-wide `ipTM` bands a novel target has **11× to 39× lower odds** of a correct pose (Mantel–Haenszel odds ratio).
+- **No threshold rescues pose accuracy on novel chemistry:** Sweeping `ipTM` all the way up to `0.98` keeps at most **0% to 3%** of novel predictions at 80% accuracy (`RMSD < 2 Å` and `lDDT-PLI > 0.8`, `min_k = 10`; drops to `0%` at `min_k = 20`).
+
+## Repository Layout
+
+| Path | Contents |
+|---|---|
+| `notebooks/01_eda.ipynb` | Raw *Runs N' Poses* schema audit, data-hygiene checks, and similarity distributions |
+| `notebooks/02_join_and_top1.ipynb` | Deterministic top-1 pose selection, blank chain rescue, and proper-ligand filtering |
+| `notebooks/03_calibration.ipynb` | Per-similarity-bin calibration curves, 10-bin ECE, and tie-safe risk–coverage curves |
+| `notebooks/04_recalibration_and_bootstrap.ipynb` | 5-fold cluster-grouped Platt/isotonic recalibration, Mantel–Haenszel ORs, protein-cluster bootstrap (`B = 1,000`), Boltz-2 comparison, and robustness checks |
+| `scripts/export_figures.py` | Publication figure generator (`figures/*.png`) |
+| `docs/methods.md` | Detailed methodological specifications, statistical protocols, and full sensitivity tables |
+
+## Reproduce from Scratch
+
+### 1. Environment
+
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv sync
+```
+
+### 2. Data
+
+Download the tabular *Runs N' Poses* release from [Zenodo 18366081](https://zenodo.org/records/18366081) (~430 MB; the 40 GB coordinate archive is not required):
+
+```bash
+mkdir -p data/raw && cd data/raw
+for f in predictions.tar.gz annotations.csv all_similarity_scores.parquet; do
+  curl -L -C - --retry 5 -o "$f" "https://zenodo.org/records/18366081/files/$f?download=1"
+done
+cd ../..
+mkdir -p data/extracted && tar -xzf data/raw/predictions.tar.gz -C data/extracted
+```
+
+All of `data/` is gitignored.
+
+### 3. Run Notebooks & Export Figures
+
+Run `notebooks/01_eda.ipynb` through `notebooks/04_recalibration_and_bootstrap.ipynb` in order inside the `uv` environment, then regenerate figures:
+
+```bash
+uv run python scripts/export_figures.py
+```
+
+## Licence & Terms
+
+- Code and analysis notebooks are released under MIT.
+- The *Runs N' Poses* benchmark is **CC BY 4.0**; AlphaFold 3 predictions are governed by the [AlphaFold 3 Output Terms](https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md) (non-commercial). AlphaFold 3 outputs are only evaluated here and are never used to fit any calibrator or model.
