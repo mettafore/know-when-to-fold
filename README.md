@@ -1,5 +1,7 @@
 # know-when-to-fold
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25301700.svg)](https://doi.org/10.5281/zenodo.25301700)
+
 Confidence calibration and abstention audit for protein–ligand co-folding models (AlphaFold 3, Boltz-1, Boltz-2, Chai-1, Protenix) on the *Runs N' Poses* benchmark.
 
 - **Essay:** [Know When to Fold: When Can You Trust a Co-Folded Pose?](https://mettafore.github.io/posts/know-when-to-fold/)
@@ -54,6 +56,23 @@ Run `notebooks/01_eda.ipynb` through `notebooks/04_recalibration_and_bootstrap.i
 
 ```bash
 uv run python scripts/export_figures.py
+```
+
+## Citation
+
+If you use these notebooks or tables, please cite the archived release:
+
+```bibtex
+@misc{suneja2026knowwhentofold,
+  author       = {Suneja, Luv},
+  title        = {Know When to Fold: Confidence Calibration and Abstention Audit for Protein-Ligand Co-Folding Models},
+  year         = {2026},
+  month        = dec,
+  publisher    = {Zenodo},
+  version      = {v1.0},
+  doi          = {10.5281/zenodo.25301700},
+  url          = {https://doi.org/10.5281/zenodo.25301700}
+}
 ```
 
 ## Licence & Terms
