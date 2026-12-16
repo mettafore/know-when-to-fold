@@ -20,6 +20,7 @@ Confidence calibration and abstention audit for protein–ligand co-folding mode
 | `notebooks/03_calibration.ipynb` | Per-similarity-bin calibration curves, 10-bin ECE, and tie-safe risk–coverage curves |
 | `notebooks/04_recalibration_and_bootstrap.ipynb` | 5-fold cluster-grouped Platt/isotonic recalibration, Mantel–Haenszel ORs, protein-cluster bootstrap (`B = 1,000`), Boltz-2 comparison, and robustness checks |
 | `scripts/export_figures.py` | Publication figure generator (`figures/*.png`) |
+| `docs/essay.md` | Full text of the Part 1 essay (archived alongside code and notebooks) |
 | `docs/methods.md` | Detailed methodological specifications, statistical protocols, and full sensitivity tables |
 
 ## Reproduce from Scratch
