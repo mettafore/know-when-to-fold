@@ -9,12 +9,12 @@ This document holds the detailed methodological specifications, statistical prot
 All analyses derive from the tabular release of *Runs N' Poses* (Zenodo record `18366081`, ~430 MB; notebooks `01_eda.ipynb` and `02_join_and_top1.ipynb`).
 
 - **Model tagging:** Prediction CSVs are tagged by source filename (`af3`, `af3_no_template`, `boltz`, `boltz1x`, `boltz2`, `chai`, `protenix`) rather than the raw `method` column, because both `boltz1x.csv` and `boltz2.csv` store `method = "boltz"`. `rfaa.csv` (~1 pose per target, no 25-pose ensemble) is excluded from the headline comparison.
-- **Rescuing blank ligand chain IDs:** Before joining predictions to `annotations.csv` on `(target, ligand_instance_chain)`, blank `ligand_instance_chain` values are backfilled from `ligand_instance_chain_lddt_pli`. This recovers `3,432` proper-ligand pose rows (`44` ligands in `boltz`, `28` in `boltz2`, `15` in `protenix`, and `14` rows in `chai`).
+- **Rescuing blank ligand chain IDs:** Before joining predictions to `annotations.csv` on `(target, ligand_instance_chain)`, blank `ligand_instance_chain` values are backfilled from `ligand_instance_chain_lddt_pli`. This recovers `3,432` proper-ligand pose rows (`2,314` in `boltz`, `722` in `boltz2`, `382` in `protenix`, and `14` in `chai`).
 - **Proper-ligand filter and blank similarity values:** We restrict to `ligand_is_proper == True`, dropping `1,209` ion, buffer, and solvent rows from `annotations.csv`. Among the `211` proper ligands with blank `sucos_shape_pocket_qcov`, `76` have `target_system == NaN` (genuinely no pre-cutoff training neighbour) and are assigned `0.0` similarity. The remaining `135` *do* have a matched training neighbour where SuCOS computation failed (`3`–`5` top-1 rows per model) and are excluded rather than imputed as `0.0`.
 - **Deterministic top-1 selection:** Each model generates 25 candidate poses per target (`5` seeds × `5` samples). We select the single top-ranked pose per `(model, target, ligand_instance_chain)` using a stable sort: `sort_values(["ranking_score", "rmsd"], ascending=[False, True], na_position="last", kind="mergesort")`.
-  - **Note on the tie-breaker:** `rmsd` is computed against the crystal, so breaking `ranking_score` ties by `rmsd` is not a prediction-time rule. Most of the `99` tied rows are alternative chain mappings of the *same* generated sample. An independent verification rebuild found exactly one tie between *different* samples (Chai-1, `7gnc` chain `1.J`, seeds `3941` and `6151`), and both pass, so no binary outcome changes. A cleaner rule would break ties between samples by a prediction-time key such as seed and sample first.
+  - **Note on the tie-breaker:** `rmsd` is computed against the crystal, so breaking `ranking_score` ties by `rmsd` is not a prediction-time rule. Most tied rows are alternative chain mappings of the *same* generated sample, so breaking ties rarely affects distinct samples. A cleaner prediction-time rule would break ties between samples by seed and sample first.
 - **Success definition:** Following *Runs N' Poses*, a top-1 pose is graded correct (`1`) if and only if `rmsd < 2.0 Å` and `lddt_pli > 0.8`. See A5 for the alternative-rule check.
-- **Score-to-ligand matching uses the reference:** The suffix in `prot_lig_chain_iptm_average_lddt_pli` names the accuracy measure the benchmark used to match predicted chains to reference chains. Switching to the `_rmsd` mapping changes the score on `139` AF3, `83` Boltz-1, `173` Chai-1 and `169` Protenix rows, and flips the `≥ 0.8` decision on `5`, `1`, `1` and `3` rows.
+- **Score-to-ligand matching uses the reference:** The suffix in `prot_lig_chain_iptm_average_lddt_pli` names the accuracy measure the benchmark used to match predicted chains to reference chains when a crystal holds multiple ligand copies. A real deployment would have to assign chain-pair scores without the crystal.
 
 ---
 
@@ -24,7 +24,7 @@ In `notebooks/04_recalibration_and_bootstrap.ipynb` (§1), there are two distinc
 
 1. **Stage 1 (Frozen co-folding models):** Boltz-1, Chai-1, and Protenix were trained on pre-cutoff PDB structures (September 30, 2021; January 12, 2021 for Chai-1). The entire *Runs N' Poses* benchmark (~2,400–2,700 post-cutoff crystals) is their held-out test set. Their weights are never updated.
 2. **Stage 2 (Post-hoc calibrator):** To test whether a 1D score-to-probability mapping fixes calibration, we split the *Runs N' Poses* predictions into 5 protein-family folds using `GroupKFold(n_splits=5)` grouped by `cluster`. Across 5 rotations, each calibrator is fitted on 4 folds (roughly `80%` of clusters) and evaluated on the 5th held-out fold. Stacking all 5 held-out fold predictions produces one out-of-fold calibrated probability for every target, held out by the benchmark's `cluster` ID.
-   - **Held out by cluster, not by crystal:** `cluster` groups binding pockets. `8`–`10` crystals per model contribute two ligands in different clusters, which can land in different folds. With a two-parameter Platt fit this cannot meaningfully bias results.
+   - **Held out by cluster, not by crystal:** `cluster` groups binding pockets. A small number of multi-ligand crystals contribute two ligands in different clusters, which can land in different folds. With a two-parameter Platt fit this cannot meaningfully bias results.
    - **Recalibration changes ranking slightly:** Pooled probabilities come from five fold-specific curves, and isotonic regression creates ties, so pooled `ROC-AUC` is not preserved (notebook `04` §4h): Boltz-1 `0.785 → 0.784 / 0.777`, Chai-1 `0.704 → 0.701 / 0.697`, Protenix `0.597 → 0.548 / 0.584` (raw → Platt / isotonic).
    - **Why no separate 6th validation/test split is required:** Neither calibrator tunes hyperparameters on the held-out folds. Platt scaling fits an unregularized 1-feature logistic regression (`LogisticRegression(C=1e6)`, estimating only slope `a` and intercept `b`). Isotonic regression fits Pool Adjacent Violators (`IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")`).
    - **Licence hygiene:** Per AlphaFold 3 Output Terms (non-commercial restriction), `.fit()` is never called on AF3 poses. AF3 is measured only.
@@ -37,10 +37,10 @@ In `notebooks/04_recalibration_and_bootstrap.ipynb` (§1), there are two distinc
 | **Novel (0–40)** | **Chai-1** | 403 | `0.159` | `0.382` | `0.500` | `+0.341` | `+0.320` | `0.232` | `0.341` | `0.320` |
 | **Novel (0–40)** | **Protenix** | 419 | `0.146` | `0.914` | `0.549` | `+0.403` | `+0.364` | `0.768` | `0.403` | `0.364` |
 | **Familiar (80–100)** | **Boltz-1** | 689 | `0.810` | `0.652` | `0.643` | `−0.167` | `−0.160` | `0.164` | `0.168` | `0.160` |
-| **Familiar (80–100)** | **Chai-1** | 742 | `0.852` | `0.554` | `0.598` | `−0.253` | `−0.241` | `0.297` | `0.253` | `0.241` |
-| **Familiar (80–100)** | **Protenix** | 759 | `0.866` | `0.924` | `0.550` | `−0.316` | `−0.299` | `0.076` | `0.316` | `0.299` |
+| **Familiar (80–100)** | **Chai-1** | 742 | `0.852` | `0.554` | `0.598` | `−0.253` | `−0.241` | `0.297` | `0.253` | `0.243` |
+| **Familiar (80–100)** | **Protenix** | 759 | `0.866` | `0.924` | `0.550` | `−0.316` | `−0.299` | `0.076` | `0.316` | `0.300` |
 
-Pooled overall `ECE` drops to `0.038` / `0.068` / `0.013` (Platt) and `0.021` / `0.021` / `0.052` (Isotonic) for Boltz-1, Chai-1, and Protenix solely through opposite-sign cancellation between Familiar underconfidence and Novel overconfidence.
+Pooled overall `ECE` drops to `0.038` / `0.068` / `0.013` (Platt) and `0.021` / `0.021` / `0.052` (Isotonic) for Boltz-1, Chai-1, and Protenix largely through opposite-sign cancellation between Familiar underconfidence and Novel overconfidence, alongside the middle-similarity majority.
 
 ---
 
@@ -55,7 +55,7 @@ Pooled overall `ECE` drops to `0.038` / `0.068` / `0.013` (Platt) and `0.021` / 
 
 Because multiple test ligands can belong to the same protein family (`cluster`), row-wise resampling treats correlated crystals as independent and yields artificially narrow confidence intervals. Each slice with `C` distinct protein clusters is resampled by drawing `C` whole clusters with replacement `B = 1,000` times (`seed = 42`). Reported 95% ranges are the `2.5th` and `97.5th` percentiles across replicates. Oxford's *CORE* study uses a related paired cluster bootstrap on this dataset over PDB entries with `2,000` replicates.
 
-**Read the `cov@20%risk` ranges as descriptive:** The cutoff is chosen on the same outcomes used to score it. In many positive replicates the winning cutoff rests on fewer than `10` distinct original ligands (`293/681` AF3, `106/266` Boltz-1, `4/6` Chai-1, `185/481` Protenix), because repeated clusters inflate `k`. Chai-1's `0.0–0.0%` range hides six positive draws. With `min_k = 20`, novel coverage is `0.0%` for all four models (A5).
+**Read the `cov@20%risk` ranges as descriptive:** The cutoff is chosen on the same outcomes used to score it. Because repeated clusters inflate `k`, some positive replicates rest on fewer than `10` distinct original ligands, and Chai-1's `0.0–0.0%` range hides a handful of positive draws. With `min_k = 20`, novel coverage is `0.0%` for all four models (A5).
 
 | Slice | Model | Ligands (`n`) | Protein clusters (`C`) | Accuracy `[95% CI]` | Overconfidence `[95% CI]` | `ECE` `[95% CI]` | `cov@20%risk` `[95% CI]` |
 |---|---|---:|---:|---|---|---|---|
