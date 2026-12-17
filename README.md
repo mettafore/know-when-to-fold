@@ -7,6 +7,8 @@ Confidence calibration and abstention audit for protein–ligand co-folding mode
 - **Essay:** [Know When to Fold: When Can You Trust a Co-Folded Pose?](https://mettafore.github.io/posts/know-when-to-fold/)
 - **Technical Appendix:** [docs/methods.md](docs/methods.md)
 
+![Same ipTM, different meaning across familiar and novel complexes](figures/fig1_same_score_different_meaning.png)
+
 ## Key Findings
 
 - **Fixed-cutoff collapse:** At `ipTM ≥ 0.8`, AlphaFold 3 drops from **88.4%** crystal-match accuracy on familiar complexes (`SuCOS-pocket 80–100`) to **37.8%** on novel ones (`0–40`). Protenix drops from **87.2%** to **15.2%** while still keeping 89% of novel predictions above `0.8`.
